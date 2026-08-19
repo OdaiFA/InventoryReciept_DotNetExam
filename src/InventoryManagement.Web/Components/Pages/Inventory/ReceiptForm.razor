@@ -1,0 +1,609 @@
+@page "/inventory/receipts/create"
+@page "/inventory/receipts/{Id:int}/edit"
+@rendermode InteractiveServer
+@inject IInventoryReceiptService ReceiptService
+@inject IReferenceDataService ReferenceDataService
+@inject NavigationManager NavigationManager
+
+<PageHeader Title="@(IsEdit ? "تعديل سند الاستلام" : "سند استلام مخزني")"
+            Subtitle="@(IsEdit ? "تعديل بيانات سند الاستلام" : "إنشاء حركة استلام جديدة")"
+            Breadcrumb="@(IsEdit ? "المخزون / الحركات / تعديل سند" : "المخزون / الحركات / سند استلام جديد")">
+    <div style="display: flex; gap: 8px;">
+        <button class="btn btn-secondary" @onclick="Cancel">إلغاء</button>
+        <button class="btn btn-secondary" @onclick="SaveAsDraft" disabled="@IsSaving">
+            حفظ كمسودة
+        </button>
+        <button class="btn btn-primary" @onclick="SaveAndPost" disabled="@IsSaving">
+            حفظ وترحيل
+        </button>
+    </div>
+</PageHeader>
+
+@if (IsLoading)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="skeleton-row">
+                <LoadingSkeleton Width="200px" Height="24px" />
+            </div>
+            <div class="skeleton-row" style="margin-top: 16px;">
+                <LoadingSkeleton Width="100%" Height="40px" />
+            </div>
+            <div class="skeleton-row">
+                <LoadingSkeleton Width="100%" Height="40px" />
+            </div>
+        </div>
+    </div>
+}
+else if (HasError)
+{
+    <div class="card">
+        <div class="card-body">
+            <EmptyState Title="تعذر تحميل البيانات"
+                        Description="حدث خطأ أثناء تحميل بيانات السند. يرجى المحاولة مرة أخرى.">
+                <button class="btn btn-primary" @onclick="LoadData">إعادة المحاولة</button>
+            </EmptyState>
+        </div>
+    </div>
+}
+else
+{
+    <div class="receipt-header-card">
+        <div class="receipt-header-title">
+            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            معلومات السند
+        </div>
+
+        <div class="form-row-5">
+            <div class="form-group">
+                <label class="form-label form-label-required">نوع السند</label>
+                <select class="form-select" @bind="Command.DocumentType">
+                    <option value="0">سند استلام مشتريات</option>
+                    <option value="1">سند استلام مخزني</option>
+                    <option value="2">سند إرجاع</option>
+                </select>
+            </div>
+            <div class="form-group">
+                <label class="form-label form-label-required">رقم السند</label>
+                <input type="text" class="form-input" @bind="Command.DocumentNumber" />
+                @if (ValidationErrors.ContainsKey("DocumentNumber"))
+                {
+                    <div class="form-error">@ValidationErrors["DocumentNumber"]</div>
+                }
+            </div>
+            <div class="form-group">
+                <label class="form-label form-label-required">التاريخ</label>
+                <input type="date" class="form-input" @bind="Command.DocumentDate" />
+            </div>
+            <div class="form-group">
+                <label class="form-label form-label-required">المورد</label>
+                <SupplierSelector Items="Suppliers"
+                                 SelectedValue="Command.SupplierId"
+                                 SelectedValueChanged="OnSupplierChanged"
+                                 Placeholder="اختر المورد" />
+                @if (ValidationErrors.ContainsKey("SupplierId"))
+                {
+                    <div class="form-error">@ValidationErrors["SupplierId"]</div>
+                }
+            </div>
+            <div class="form-group">
+                <label class="form-label">الحساب</label>
+                <select class="form-select" @bind="Command.AccountId">
+                    <option value="">اختر الحساب</option>
+                    @foreach (var account in Accounts)
+                    {
+                        <option value="@account.Id">@account.Name</option>
+                    }
+                </select>
+            </div>
+        </div>
+
+        <div class="form-row-5">
+            <div class="form-group">
+                <label class="form-label form-label-required">العملة</label>
+                <CurrencySelector Items="Currencies"
+                                 SelectedValue="Command.CurrencyId"
+                                 SelectedValueChanged="OnCurrencyChanged"
+                                 Placeholder="اختر العملة" />
+                @if (ValidationErrors.ContainsKey("CurrencyId"))
+                {
+                    <div class="form-error">@ValidationErrors["CurrencyId"]</div>
+                }
+            </div>
+            <div class="form-group">
+                <label class="form-label form-label-required">سعر الصرف</label>
+                <input type="number" class="form-input" @bind="Command.ExchangeRate" step="0.01" min="0.01" />
+                @if (ValidationErrors.ContainsKey("ExchangeRate"))
+                {
+                    <div class="form-error">@ValidationErrors["ExchangeRate"]</div>
+                }
+            </div>
+            <div class="form-group">
+                <label class="form-label form-label-required">المخزن</label>
+                <WarehouseSelector Items="Warehouses"
+                                   SelectedValue="Command.WarehouseId"
+                                   SelectedValueChanged="OnWarehouseChanged"
+                                   Placeholder="اختر المخزن" />
+                @if (ValidationErrors.ContainsKey("WarehouseId"))
+                {
+                    <div class="form-error">@ValidationErrors["WarehouseId"]</div>
+                }
+            </div>
+            <div class="form-group">
+                <label class="form-label">رقم المرجع</label>
+                <input type="text" class="form-input" @bind="Command.ReferenceNumber" />
+            </div>
+            <div></div>
+        </div>
+    </div>
+
+    <div class="receipt-items-section">
+        <div class="receipt-items-header">
+            <h3 class="receipt-items-title">أصناف السند</h3>
+            <button class="btn btn-primary btn-sm" @onclick="AddItem">
+                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+                </svg>
+                إضافة صنف
+            </button>
+        </div>
+
+        @if (ValidationErrors.ContainsKey("Items"))
+        {
+            <div class="form-error" style="margin-bottom: 12px;">@ValidationErrors["Items"]</div>
+        }
+
+        @if (!Command.Items.Any())
+        {
+            <EmptyState Title="لا توجد أصناف"
+                        Description="أضف صنفًا واحدًا على الأقل لإتمام السند.">
+                <button class="btn btn-primary" @onclick="AddItem">إضافة صنف</button>
+            </EmptyState>
+        }
+        else
+        {
+            <div class="table-wrapper">
+                <table class="items-table">
+                    <thead>
+                        <tr>
+                            <th style="width: 40px;">#</th>
+                            <th style="min-width: 250px;">الصنف</th>
+                            <th style="width: 120px;">الوحدة</th>
+                            <th style="width: 100px;">الكمية</th>
+                            <th style="width: 120px;">تكلفة الوحدة</th>
+                            <th style="width: 100px;">الخصم</th>
+                            <th style="width: 100px;">الضريبة</th>
+                            <th style="width: 120px;">الإجمالي</th>
+                            <th style="width: 60px;">الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var (item, index) in Command.Items.Select((item, index) => (item, index)))
+                        {
+                            <tr>
+                                <td>@(index + 1)</td>
+                                <td>
+                                    <ProductSelector Products="Products"
+                                                     SelectedProductId="item.ProductId"
+                                                     OnProductSelected="(p) => OnProductSelected(index, p)" />
+                                </td>
+                                <td>
+                                    <select class="form-select" value="@item.UnitId" @onchange="(e) => OnUnitChanged(index, e)">
+                                        <option value="0">اختر</option>
+                                        @foreach (var unit in Units)
+                                        {
+                                            <option value="@unit.Id">@unit.Name</option>
+                                        }
+                                    </select>
+                                </td>
+                                <td>
+                                    <input type="number" class="form-input" value="@item.Quantity"
+                                           @oninput="(e) => OnQuantityChanged(index, e)"
+                                           min="0.01" step="0.01" />
+                                </td>
+                                <td>
+                                    <input type="number" class="form-input" value="@item.UnitCost"
+                                           @oninput="(e) => OnUnitCostChanged(index, e)"
+                                           min="0" step="0.01" />
+                                </td>
+                                <td>
+                                    <input type="number" class="form-input" value="@item.Discount"
+                                           @oninput="(e) => OnDiscountChanged(index, e)"
+                                           min="0" step="0.01" />
+                                </td>
+                                <td>
+                                    <input type="number" class="form-input" value="@item.Tax"
+                                           @oninput="(e) => OnTaxChanged(index, e)"
+                                           min="0" step="0.01" />
+                                </td>
+                                <td class="row-total">@CalculateItemTotal(item)</td>
+                                <td>
+                                    <div class="row-actions">
+                                        <button class="btn btn-ghost btn-icon btn-sm"
+                                                title="حذف"
+                                                @onclick="() => RemoveItem(index)">
+                                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                            </svg>
+                                        </button>
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            </div>
+        }
+    </div>
+
+    <div class="receipt-summary">
+        <div class="receipt-summary-grid">
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي الكمية</span>
+                <span class="receipt-summary-value">@CalculateTotalQuantity()</span>
+            </div>
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي التكلفة</span>
+                <span class="receipt-summary-value">@CalculateSubTotal().ToString("N2")</span>
+            </div>
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي الخصم</span>
+                <span class="receipt-summary-value">@CalculateDiscountTotal().ToString("N2")</span>
+            </div>
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي الضريبة</span>
+                <span class="receipt-summary-value">@CalculateTaxTotal().ToString("N2")</span>
+            </div>
+        </div>
+        <div class="receipt-summary-total">
+            <div class="receipt-summary-item" style="border: none; padding: 0;">
+                <span class="receipt-summary-label">الإجمالي النهائي</span>
+                <span class="receipt-summary-value">@CalculateGrandTotal().ToString("N2")</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="receipt-notes">
+        <div class="receipt-notes-title">ملاحظات</div>
+        <textarea class="form-textarea" @bind="Command.Notes" placeholder="أضف ملاحظات..." rows="3"></textarea>
+    </div>
+}
+
+<Toast @ref="ToastRef" />
+
+@code {
+    [Parameter]
+    public int? Id { get; set; }
+
+    private Toast? ToastRef;
+
+    private CreateInventoryReceiptCommand Command { get; set; } = new();
+    private List<ProductDto> Products { get; set; } = new();
+    private List<UnitDto> Units { get; set; } = new();
+    private List<SupplierDto> Suppliers { get; set; } = new();
+    private List<WarehouseDto> Warehouses { get; set; } = new();
+    private List<CurrencyDto> Currencies { get; set; } = new();
+    private List<AccountDto> Accounts { get; set; } = new();
+
+    private bool IsLoading { get; set; } = true;
+    private bool HasError { get; set; }
+    private bool IsSaving { get; set; }
+    private bool IsEdit => Id.HasValue;
+    private Dictionary<string, string> ValidationErrors { get; set; } = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            IsLoading = true;
+            HasError = false;
+
+            Products = await ReferenceDataService.GetProductsAsync();
+            Units = await ReferenceDataService.GetUnitsAsync();
+            Suppliers = await ReferenceDataService.GetSuppliersAsync();
+            Warehouses = await ReferenceDataService.GetWarehousesAsync();
+            Currencies = await ReferenceDataService.GetCurrenciesAsync();
+            Accounts = await ReferenceDataService.GetAccountsAsync();
+
+            if (IsEdit && Id.HasValue)
+            {
+                var receipt = await ReceiptService.GetByIdAsync(Id.Value);
+                if (receipt != null)
+                {
+                    Command = new CreateInventoryReceiptCommand
+                    {
+                        DocumentNumber = receipt.DocumentNumber,
+                        DocumentDate = receipt.DocumentDate,
+                        DocumentType = receipt.DocumentType,
+                        SupplierId = receipt.SupplierId,
+                        WarehouseId = receipt.WarehouseId,
+                        CurrencyId = receipt.CurrencyId,
+                        ExchangeRate = receipt.ExchangeRate,
+                        ReferenceNumber = receipt.ReferenceNumber,
+                        Notes = receipt.Notes,
+                        AccountId = receipt.AccountId,
+                        Items = receipt.Items.Select(i => new CreateInventoryReceiptItemCommand
+                        {
+                            ProductId = i.ProductId,
+                            UnitId = i.UnitId,
+                            Quantity = i.Quantity,
+                            UnitCost = i.UnitCost,
+                            Discount = i.Discount,
+                            Tax = i.Tax
+                        }).ToList()
+                    };
+                }
+                else
+                {
+                    HasError = true;
+                }
+            }
+            else
+            {
+                Command.DocumentNumber = await ReceiptService.GetNextDocumentNumberAsync();
+            }
+        }
+        catch
+        {
+            HasError = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void OnSupplierChanged(int supplierId)
+    {
+        Command.SupplierId = supplierId;
+    }
+
+    private void OnWarehouseChanged(int warehouseId)
+    {
+        Command.WarehouseId = warehouseId;
+    }
+
+    private void OnCurrencyChanged(int currencyId)
+    {
+        Command.CurrencyId = currencyId;
+    }
+
+    private void AddItem()
+    {
+        Command.Items.Add(new CreateInventoryReceiptItemCommand
+        {
+            Quantity = 1,
+            UnitCost = 0,
+            Discount = 0,
+            Tax = 0
+        });
+    }
+
+    private void RemoveItem(int index)
+    {
+        if (index >= 0 && index < Command.Items.Count)
+        {
+            Command.Items.RemoveAt(index);
+        }
+    }
+
+    private void OnProductSelected(int index, ProductDto product)
+    {
+        if (index >= 0 && index < Command.Items.Count)
+        {
+            Command.Items[index].ProductId = product.Id;
+            Command.Items[index].UnitId = product.UnitId;
+        }
+    }
+
+    private void OnUnitChanged(int index, ChangeEventArgs e)
+    {
+        if (index >= 0 && index < Command.Items.Count && int.TryParse(e.Value?.ToString(), out var unitId))
+        {
+            Command.Items[index].UnitId = unitId;
+        }
+    }
+
+    private void OnQuantityChanged(int index, ChangeEventArgs e)
+    {
+        if (index >= 0 && index < Command.Items.Count && decimal.TryParse(e.Value?.ToString(), out var quantity))
+        {
+            Command.Items[index].Quantity = quantity;
+        }
+    }
+
+    private void OnUnitCostChanged(int index, ChangeEventArgs e)
+    {
+        if (index >= 0 && index < Command.Items.Count && decimal.TryParse(e.Value?.ToString(), out var unitCost))
+        {
+            Command.Items[index].UnitCost = unitCost;
+        }
+    }
+
+    private void OnDiscountChanged(int index, ChangeEventArgs e)
+    {
+        if (index >= 0 && index < Command.Items.Count && decimal.TryParse(e.Value?.ToString(), out var discount))
+        {
+            Command.Items[index].Discount = discount;
+        }
+    }
+
+    private void OnTaxChanged(int index, ChangeEventArgs e)
+    {
+        if (index >= 0 && index < Command.Items.Count && decimal.TryParse(e.Value?.ToString(), out var tax))
+        {
+            Command.Items[index].Tax = tax;
+        }
+    }
+
+    private string CalculateItemTotal(CreateInventoryReceiptItemCommand item)
+    {
+        var grossTotal = item.Quantity * item.UnitCost;
+        var netTotal = grossTotal - item.Discount + item.Tax;
+        return netTotal.ToString("N2");
+    }
+
+    private int CalculateTotalQuantity()
+    {
+        return (int)Command.Items.Sum(i => i.Quantity);
+    }
+
+    private decimal CalculateSubTotal()
+    {
+        return Command.Items.Sum(i => i.Quantity * i.UnitCost);
+    }
+
+    private decimal CalculateDiscountTotal()
+    {
+        return Command.Items.Sum(i => i.Discount);
+    }
+
+    private decimal CalculateTaxTotal()
+    {
+        return Command.Items.Sum(i => i.Tax);
+    }
+
+    private decimal CalculateGrandTotal()
+    {
+        return CalculateSubTotal() - CalculateDiscountTotal() + CalculateTaxTotal();
+    }
+
+    private bool Validate()
+    {
+        ValidationErrors.Clear();
+
+        if (string.IsNullOrWhiteSpace(Command.DocumentNumber))
+            ValidationErrors["DocumentNumber"] = "رقم السند مطلوب";
+
+        if (Command.SupplierId <= 0)
+            ValidationErrors["SupplierId"] = "يجب اختيار المورد";
+
+        if (Command.WarehouseId <= 0)
+            ValidationErrors["WarehouseId"] = "يجب اختيار المخزن";
+
+        if (Command.CurrencyId <= 0)
+            ValidationErrors["CurrencyId"] = "يجب اختيار العملة";
+
+        if (Command.ExchangeRate <= 0)
+            ValidationErrors["ExchangeRate"] = "سعر الصرف يجب أن يكون أكبر من صفر";
+
+        if (!Command.Items.Any())
+            ValidationErrors["Items"] = "يجب إضافة صنف واحد على الأقل";
+
+        return !ValidationErrors.Any();
+    }
+
+    private async Task SaveAsDraft()
+    {
+        if (!Validate()) return;
+
+        try
+        {
+            IsSaving = true;
+
+            if (IsEdit && Id.HasValue)
+            {
+                var updateCommand = new UpdateInventoryReceiptCommand
+                {
+                    Id = Id.Value,
+                    SupplierId = Command.SupplierId,
+                    WarehouseId = Command.WarehouseId,
+                    CurrencyId = Command.CurrencyId,
+                    ExchangeRate = Command.ExchangeRate,
+                    ReferenceNumber = Command.ReferenceNumber,
+                    Notes = Command.Notes,
+                    AccountId = Command.AccountId,
+                    Items = Command.Items
+                };
+                await ReceiptService.UpdateAsync(updateCommand);
+            }
+            else
+            {
+                await ReceiptService.CreateAsync(Command);
+            }
+
+            if (ToastRef != null)
+            {
+                await ToastRef.ShowSuccess("تم حفظ السند بنجاح");
+            }
+
+            NavigationManager.NavigateTo("/inventory/receipts");
+        }
+        catch (Exception ex)
+        {
+            if (ToastRef != null)
+            {
+                await ToastRef.ShowError(ex.Message);
+            }
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private async Task SaveAndPost()
+    {
+        if (!Validate()) return;
+
+        try
+        {
+            IsSaving = true;
+
+            InventoryReceiptDto receipt;
+
+            if (IsEdit && Id.HasValue)
+            {
+                var updateCommand = new UpdateInventoryReceiptCommand
+                {
+                    Id = Id.Value,
+                    SupplierId = Command.SupplierId,
+                    WarehouseId = Command.WarehouseId,
+                    CurrencyId = Command.CurrencyId,
+                    ExchangeRate = Command.ExchangeRate,
+                    ReferenceNumber = Command.ReferenceNumber,
+                    Notes = Command.Notes,
+                    AccountId = Command.AccountId,
+                    Items = Command.Items
+                };
+                receipt = await ReceiptService.UpdateAsync(updateCommand);
+            }
+            else
+            {
+                receipt = await ReceiptService.CreateAsync(Command);
+            }
+
+            await ReceiptService.PostAsync(receipt.Id);
+
+            if (ToastRef != null)
+            {
+                await ToastRef.ShowSuccess("تم ترحيل السند بنجاح");
+            }
+
+            NavigationManager.NavigateTo("/inventory/receipts");
+        }
+        catch (Exception ex)
+        {
+            if (ToastRef != null)
+            {
+                await ToastRef.ShowError(ex.Message);
+            }
+        }
+        finally
+        {
+            IsSaving = false;
+        }
+    }
+
+    private void Cancel()
+    {
+        NavigationManager.NavigateTo("/inventory/receipts");
+    }
+}

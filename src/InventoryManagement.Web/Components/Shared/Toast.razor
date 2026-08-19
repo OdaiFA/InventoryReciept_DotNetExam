@@ -1,0 +1,54 @@
+@if (IsVisible)
+{
+    <div class="toast-container">
+        @foreach (var toast in Toasts)
+        {
+            <div class="toast toast-@toast.Type">
+                @toast.Message
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private List<ToastMessage> Toasts { get; set; } = new();
+    private bool IsVisible => Toasts.Any();
+
+    public async Task ShowSuccess(string message)
+    {
+        await ShowToast(message, "success");
+    }
+
+    public async Task ShowError(string message)
+    {
+        await ShowToast(message, "error");
+    }
+
+    public async Task ShowWarning(string message)
+    {
+        await ShowToast(message, "warning");
+    }
+
+    public async Task ShowInfo(string message)
+    {
+        await ShowToast(message, "info");
+    }
+
+    private async Task ShowToast(string message, string type)
+    {
+        var toast = new ToastMessage { Message = message, Type = type };
+        Toasts.Add(toast);
+        StateHasChanged();
+
+        await Task.Delay(3000);
+
+        Toasts.Remove(toast);
+        StateHasChanged();
+    }
+
+    private class ToastMessage
+    {
+        public string Message { get; set; } = string.Empty;
+        public string Type { get; set; } = string.Empty;
+    }
+}

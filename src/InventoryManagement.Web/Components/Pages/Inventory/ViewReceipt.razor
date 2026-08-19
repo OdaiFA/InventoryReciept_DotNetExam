@@ -1,0 +1,335 @@
+@page "/inventory/receipts/{Id:int}"
+@rendermode InteractiveServer
+@inject IInventoryReceiptService ReceiptService
+@inject IReferenceDataService ReferenceDataService
+@inject NavigationManager NavigationManager
+
+<PageHeader Title="عرض سند الاستلام"
+            Subtitle="تفاصيل سند الاستلام"
+            Breadcrumb="المخزون / الحركات / عرض السند">
+    <div style="display: flex; gap: 8px;">
+        <button class="btn btn-secondary" @onclick="GoBack">العودة</button>
+        @if (Receipt != null && Receipt.CanEdit)
+        {
+            <button class="btn btn-primary" @onclick="NavigateToEdit">تعديل</button>
+        }
+    </div>
+</PageHeader>
+
+@if (IsLoading)
+{
+    <div class="card">
+        <div class="card-body">
+            <div class="skeleton-row">
+                <LoadingSkeleton Width="200px" Height="24px" />
+            </div>
+            <div class="skeleton-row" style="margin-top: 16px;">
+                <LoadingSkeleton Width="100%" Height="40px" />
+            </div>
+        </div>
+    </div>
+}
+else if (HasError || Receipt == null)
+{
+    <div class="card">
+        <div class="card-body">
+            <EmptyState Title="السند غير موجود"
+                        Description="لم يتم العثور على السند المطلوب.">
+                <button class="btn btn-primary" @onclick="GoBack">العودة للقائمة</button>
+            </EmptyState>
+        </div>
+    </div>
+}
+else
+{
+    <div class="receipt-header-card">
+        <div class="receipt-header-title">
+            <svg width="24" height="24" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
+            </svg>
+            معلومات السند
+            <StatusBadge Status="Receipt.Status" />
+        </div>
+
+        <div class="receipt-info-grid">
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">رقم السند</span>
+                <span class="receipt-info-value table-number">@Receipt.DocumentNumber</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">التاريخ</span>
+                <span class="receipt-info-value">@Receipt.DocumentDate.ToString("yyyy/MM/dd")</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">المورد</span>
+                <span class="receipt-info-value">@Receipt.SupplierName</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">المخزن</span>
+                <span class="receipt-info-value">@Receipt.WarehouseName</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">العملة</span>
+                <span class="receipt-info-value">@Receipt.CurrencyCode</span>
+            </div>
+            <div class="receipt-info-item">
+                <span class="receipt-info-label">سعر الصرف</span>
+                <span class="receipt-info-value table-number">@Receipt.ExchangeRate</span>
+            </div>
+            @if (!string.IsNullOrEmpty(Receipt.ReferenceNumber))
+            {
+                <div class="receipt-info-item">
+                    <span class="receipt-info-label">رقم المرجع</span>
+                    <span class="receipt-info-value">@Receipt.ReferenceNumber</span>
+                </div>
+            }
+            @if (Receipt.AccountName != null)
+            {
+                <div class="receipt-info-item">
+                    <span class="receipt-info-label">الحساب</span>
+                    <span class="receipt-info-value">@Receipt.AccountName</span>
+                </div>
+            }
+        </div>
+    </div>
+
+    <div class="receipt-items-section">
+        <div class="receipt-items-header">
+            <h3 class="receipt-items-title">أصناف السند</h3>
+        </div>
+
+        <div class="table-wrapper">
+            <table class="items-table">
+                <thead>
+                    <tr>
+                        <th style="width: 40px;">#</th>
+                        <th>الصنف</th>
+                        <th>الوحدة</th>
+                        <th>الكمية</th>
+                        <th>تكلفة الوحدة</th>
+                        <th>الخصم</th>
+                        <th>الضريبة</th>
+                        <th>الإجمالي</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var (item, index) in Receipt.Items.Select((item, index) => (item, index)))
+                    {
+                        <tr>
+                            <td>@(index + 1)</td>
+                            <td>
+                                <div>@item.ProductName</div>
+                                <div style="font-size: 0.75rem; color: var(--color-text-muted);">@item.ProductCode</div>
+                            </td>
+                            <td>@item.UnitName</td>
+                            <td class="table-number">@item.Quantity</td>
+                            <td class="table-number">@item.UnitCost.ToString("N2")</td>
+                            <td class="table-number">@item.Discount.ToString("N2")</td>
+                            <td class="table-number">@item.Tax.ToString("N2")</td>
+                            <td class="row-total">@item.NetTotal.ToString("N2")</td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="receipt-summary">
+        <div class="receipt-summary-grid">
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي الكمية</span>
+                <span class="receipt-summary-value">@Receipt.TotalQuantity</span>
+            </div>
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي التكلفة</span>
+                <span class="receipt-summary-value">@Receipt.SubTotal.ToString("N2")</span>
+            </div>
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي الخصم</span>
+                <span class="receipt-summary-value">@Receipt.DiscountTotal.ToString("N2")</span>
+            </div>
+            <div class="receipt-summary-item">
+                <span class="receipt-summary-label">إجمالي الضريبة</span>
+                <span class="receipt-summary-value">@Receipt.TaxTotal.ToString("N2")</span>
+            </div>
+        </div>
+        <div class="receipt-summary-total">
+            <div class="receipt-summary-item" style="border: none; padding: 0;">
+                <span class="receipt-summary-label">الإجمالي النهائي</span>
+                <span class="receipt-summary-value">@Receipt.GrandTotal.ToString("N2")</span>
+            </div>
+        </div>
+    </div>
+
+    @if (!string.IsNullOrEmpty(Receipt.Notes))
+    {
+        <div class="receipt-notes">
+            <div class="receipt-notes-title">ملاحظات</div>
+            <div class="receipt-notes-content">@Receipt.Notes</div>
+        </div>
+    }
+
+    <div class="receipt-actions">
+        @if (Receipt.CanPost)
+        {
+            <button class="btn btn-success" @onclick="ShowPostConfirmation">ترحيل السند</button>
+        }
+        @if (Receipt.CanCancel)
+        {
+            <button class="btn btn-danger" @onclick="ShowCancelConfirmation">إلغاء السند</button>
+        }
+        @if (Receipt.CanDelete)
+        {
+            <button class="btn btn-danger" @onclick="ShowDeleteConfirmation">حذف السند</button>
+        }
+    </div>
+}
+
+<ConfirmationDialog IsVisible="ShowConfirmation"
+                    Title="@ConfirmationTitle"
+                    Message="@ConfirmationMessage"
+                    ConfirmButtonText="@ConfirmationButtonText"
+                    ConfirmButtonClass="@ConfirmationButtonClass"
+                    OnConfirm="ConfirmAction"
+                    OnCancel="CancelConfirmation" />
+
+<Toast @ref="ToastRef" />
+
+@code {
+    [Parameter]
+    public int Id { get; set; }
+
+    private Toast? ToastRef;
+
+    private InventoryReceiptDto? Receipt { get; set; }
+    private bool IsLoading { get; set; } = true;
+    private bool HasError { get; set; }
+
+    private bool ShowConfirmation { get; set; }
+    private string ConfirmationTitle { get; set; } = string.Empty;
+    private string ConfirmationMessage { get; set; } = string.Empty;
+    private string ConfirmationButtonText { get; set; } = string.Empty;
+    private string ConfirmationButtonClass { get; set; } = "btn-primary";
+    private Func<Task>? ConfirmationAction { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            IsLoading = true;
+            HasError = false;
+            Receipt = await ReceiptService.GetByIdAsync(Id);
+            if (Receipt == null)
+            {
+                HasError = true;
+            }
+        }
+        catch
+        {
+            HasError = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private void GoBack()
+    {
+        NavigationManager.NavigateTo("/inventory/receipts");
+    }
+
+    private void NavigateToEdit()
+    {
+        NavigationManager.NavigateTo($"/inventory/receipts/{Id}/edit");
+    }
+
+    private void ShowPostConfirmation()
+    {
+        ConfirmationTitle = "ترحيل السند";
+        ConfirmationMessage = "هل أنت متأكد من ترحيل هذا السند؟ بعد الترحيل لن تتمكن من تعديل بيانات السند.";
+        ConfirmationButtonText = "ترحيل السند";
+        ConfirmationButtonClass = "btn-success";
+        ConfirmationAction = PostReceipt;
+        ShowConfirmation = true;
+    }
+
+    private void ShowCancelConfirmation()
+    {
+        ConfirmationTitle = "إلغاء السند";
+        ConfirmationMessage = "هل أنت متأكد من إلغاء هذا السند؟";
+        ConfirmationButtonText = "إلغاء السند";
+        ConfirmationButtonClass = "btn-danger";
+        ConfirmationAction = CancelReceipt;
+        ShowConfirmation = true;
+    }
+
+    private void ShowDeleteConfirmation()
+    {
+        ConfirmationTitle = "حذف السند";
+        ConfirmationMessage = "هل أنت متأكد من حذف هذا السند؟ لا يمكن التراجع عن هذا الإجراء.";
+        ConfirmationButtonText = "حذف السند";
+        ConfirmationButtonClass = "btn-danger";
+        ConfirmationAction = DeleteReceipt;
+        ShowConfirmation = true;
+    }
+
+    private void CancelConfirmation()
+    {
+        ShowConfirmation = false;
+        ConfirmationAction = null;
+    }
+
+    private async Task ConfirmAction()
+    {
+        ShowConfirmation = false;
+
+        try
+        {
+            if (ConfirmationAction != null)
+            {
+                await ConfirmationAction.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (ToastRef != null)
+            {
+                await ToastRef.ShowError(ex.Message);
+            }
+        }
+
+        ConfirmationAction = null;
+    }
+
+    private async Task PostReceipt()
+    {
+        await ReceiptService.PostAsync(Id);
+        await LoadData();
+        if (ToastRef != null)
+        {
+            await ToastRef.ShowSuccess("تم ترحيل السند بنجاح");
+        }
+    }
+
+    private async Task CancelReceipt()
+    {
+        await ReceiptService.CancelAsync(Id);
+        await LoadData();
+        if (ToastRef != null)
+        {
+            await ToastRef.ShowSuccess("تم إلغاء السند");
+        }
+    }
+
+    private async Task DeleteReceipt()
+    {
+        await ReceiptService.DeleteAsync(Id);
+        NavigationManager.NavigateTo("/inventory/receipts");
+    }
+}

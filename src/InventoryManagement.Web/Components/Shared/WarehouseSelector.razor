@@ -1,0 +1,35 @@
+@using InventoryManagement.Application.DTOs
+
+<select class="form-select" value="@SelectedValue" @onchange="OnChange">
+    <option value="">@Placeholder</option>
+    @foreach (var item in Items)
+    {
+        <option value="@item.Id">@item.Name</option>
+    }
+</select>
+
+@code {
+    [Parameter]
+    public List<WarehouseDto> Items { get; set; } = new();
+
+    [Parameter]
+    public int SelectedValue { get; set; }
+
+    [Parameter]
+    public EventCallback<int> SelectedValueChanged { get; set; }
+
+    [Parameter]
+    public string Placeholder { get; set; } = "اختر المخزن";
+
+    private async Task OnChange(ChangeEventArgs e)
+    {
+        if (int.TryParse(e.Value?.ToString(), out var value))
+        {
+            await SelectedValueChanged.InvokeAsync(value);
+        }
+        else
+        {
+            await SelectedValueChanged.InvokeAsync(0);
+        }
+    }
+}

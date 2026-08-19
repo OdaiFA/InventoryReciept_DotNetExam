@@ -1,0 +1,12 @@
+<div class="loading-skeleton" style="height: @Height; width: @Width; @Style"></div>
+
+@code {
+    [Parameter]
+    public string Height { get; set; } = "16px";
+
+    [Parameter]
+    public string Width { get; set; } = "100%";
+
+    [Parameter]
+    public string? Style { get; set; }
+}

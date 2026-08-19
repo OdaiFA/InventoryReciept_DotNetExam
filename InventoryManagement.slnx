@@ -1,0 +1,9 @@
+<Solution>
+  <Project Path="src\InventoryManagement.Domain\InventoryManagement.Domain.csproj" />
+  <Project Path="src\InventoryManagement.Application\InventoryManagement.Application.csproj" />
+  <Project Path="src\InventoryManagement.Infrastructure\InventoryManagement.Infrastructure.csproj" />
+  <Project Path="src\InventoryManagement.Web\InventoryManagement.Web.csproj" />
+  <Project Path="tests\InventoryManagement.Domain.Tests\InventoryManagement.Domain.Tests.csproj" />
+  <Project Path="tests\InventoryManagement.Application.Tests\InventoryManagement.Application.Tests.csproj" />
+  <Project Path="tests\InventoryManagement.IntegrationTests\InventoryManagement.IntegrationTests.csproj" />
+</Solution>

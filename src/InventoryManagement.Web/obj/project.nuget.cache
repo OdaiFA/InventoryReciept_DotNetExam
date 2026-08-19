@@ -1,0 +1,11 @@
+{
+  "version": 2,
+  "dgSpecHash": "w6ArVVV4BFk=",
+  "success": true,
+  "projectFilePath": "C:\\Users\\ALMAGID\\Desktop\\inventory_DotNet\\src\\InventoryManagement.Web\\InventoryManagement.Web.csproj",
+  "expectedPackageFiles": [
+    "C:\\Users\\ALMAGID\\.nuget\\packages\\fluentvalidation\\12.1.1\\fluentvalidation.12.1.1.nupkg.sha512",
+    "C:\\Users\\ALMAGID\\.nuget\\packages\\microsoft.aspnetcore.app.internal.assets\\10.0.11\\microsoft.aspnetcore.app.internal.assets.10.0.11.nupkg.sha512"
+  ],
+  "logs": []
+}

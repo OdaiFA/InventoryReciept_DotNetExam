@@ -1,0 +1,26 @@
+@using InventoryManagement.Domain.Enums
+
+<div class="badge @(Status switch {
+    DocumentStatus.Draft => "badge-draft",
+    DocumentStatus.Posted => "badge-posted",
+    DocumentStatus.Cancelled => "badge-cancelled",
+    _ => "badge-draft"
+})">
+    @if (Status == DocumentStatus.Draft)
+    {
+        <span>مسودة</span>
+    }
+    else if (Status == DocumentStatus.Posted)
+    {
+        <span>مرحل</span>
+    }
+    else if (Status == DocumentStatus.Cancelled)
+    {
+        <span>ملغى</span>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public DocumentStatus Status { get; set; }
+}

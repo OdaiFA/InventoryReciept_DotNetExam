@@ -1,0 +1,145 @@
+@media (max-width: 1280px) {
+  .form-row-5 {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+
+@media (max-width: 1024px) {
+  .main-content {
+    padding: var(--space-6);
+  }
+  
+  .form-row-4 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .form-row-5 {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .receipt-info-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .filter-bar {
+    flex-direction: column;
+  }
+  
+  .filter-group {
+    width: 100%;
+  }
+  
+  .filter-input {
+    width: 100%;
+    min-width: auto;
+  }
+  
+  .filter-actions {
+    width: 100%;
+    justify-content: flex-end;
+  }
+}
+
+@media (max-width: 768px) {
+  .main-content {
+    padding: var(--space-4);
+  }
+  
+  .page-header-content {
+    flex-direction: column;
+    gap: var(--space-4);
+  }
+  
+  .form-row-2,
+  .form-row-3,
+  .form-row-4,
+  .form-row-5 {
+    grid-template-columns: 1fr;
+  }
+  
+  .receipt-info-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .receipt-summary-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .summary-card-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  
+  .receipt-actions {
+    flex-direction: column;
+  }
+  
+  .receipt-actions .btn {
+    width: 100%;
+  }
+  
+  .table-actions {
+    flex-wrap: wrap;
+  }
+  
+  .table-footer {
+    flex-direction: column;
+    gap: var(--space-3);
+    text-align: center;
+  }
+  
+  .pagination {
+    justify-content: center;
+  }
+}
+
+@media (max-width: 480px) {
+  .page-title {
+    font-size: 1.25rem;
+  }
+  
+  .card-header {
+    padding: var(--space-4);
+  }
+  
+  .card-body {
+    padding: var(--space-4);
+  }
+  
+  .summary-card-grid {
+    grid-template-columns: 1fr;
+  }
+  
+  .filter-actions {
+    flex-direction: column;
+  }
+  
+  .filter-actions .btn {
+    width: 100%;
+  }
+}
+
+@media print {
+  .sidebar,
+  .receipt-actions,
+  .filter-bar,
+  .table-actions,
+  .btn,
+  .toast-container,
+  .modal-overlay {
+    display: none !important;
+  }
+  
+  .main-content {
+    margin: 0;
+    padding: 0;
+  }
+  
+  .card {
+    box-shadow: none;
+    border: 1px solid #ddd;
+  }
+  
+  .table th {
+    background: #f0f0f0;
+  }
+}

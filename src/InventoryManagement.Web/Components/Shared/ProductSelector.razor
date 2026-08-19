@@ -1,0 +1,118 @@
+@using InventoryManagement.Application.DTOs
+
+<div class="product-selector">
+    <input type="text"
+           class="form-input"
+           placeholder="🔍 ابحث عن المنتج..."
+           @bind="SearchTerm"
+           @bind:event="oninput"
+           @onkeydown="HandleKeyDown"
+           @onfocus="ShowDropdown"
+           @onblur="HideDropdown" />
+
+    @if (IsDropdownVisible && FilteredProducts.Any())
+    {
+        <div class="product-selector-dropdown">
+            @foreach (var product in FilteredProducts)
+            {
+                <div class="product-selector-item @(product.Id == SelectedProductId ? "active" : "")"
+                     @onclick="() => SelectProduct(product)"
+                     @onmousedown:preventDefault="true">
+                    <span class="product-selector-code">@product.Code</span>
+                    <span class="product-selector-name">@product.Name</span>
+                </div>
+            }
+        </div>
+    }
+    else if (IsDropdownVisible && SearchTerm.Length > 0 && !FilteredProducts.Any())
+    {
+        <div class="product-selector-dropdown">
+            <div class="product-selector-empty">لا توجد نتائج</div>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter]
+    public List<ProductDto> Products { get; set; } = new();
+
+    [Parameter]
+    public int SelectedProductId { get; set; }
+
+    [Parameter]
+    public EventCallback<int> SelectedProductIdChanged { get; set; }
+
+    [Parameter]
+    public EventCallback<ProductDto> OnProductSelected { get; set; }
+
+    private string SearchTerm { get; set; } = string.Empty;
+    private bool IsDropdownVisible { get; set; }
+    private int SelectedIndex { get; set; } = -1;
+
+    private List<ProductDto> FilteredProducts => string.IsNullOrWhiteSpace(SearchTerm)
+        ? Products.Take(10).ToList()
+        : Products.Where(p =>
+            p.Name.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase) ||
+            p.Code.Contains(SearchTerm, StringComparison.OrdinalIgnoreCase))
+            .Take(10)
+            .ToList();
+
+    private void ShowDropdown()
+    {
+        IsDropdownVisible = true;
+        SelectedIndex = -1;
+    }
+
+    private void HideDropdown()
+    {
+        Task.Delay(200).ContinueWith(_ =>
+        {
+            InvokeAsync(() =>
+            {
+                IsDropdownVisible = false;
+                StateHasChanged();
+            });
+        });
+    }
+
+    private async Task SelectProduct(ProductDto product)
+    {
+        SelectedProductId = product.Id;
+        SearchTerm = $"{product.Code} - {product.Name}";
+        IsDropdownVisible = false;
+        await SelectedProductIdChanged.InvokeAsync(product.Id);
+        await OnProductSelected.InvokeAsync(product);
+    }
+
+    private async Task HandleKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "ArrowDown")
+        {
+            SelectedIndex = Math.Min(SelectedIndex + 1, FilteredProducts.Count - 1);
+        }
+        else if (e.Key == "ArrowUp")
+        {
+            SelectedIndex = Math.Max(SelectedIndex - 1, -1);
+        }
+        else if (e.Key == "Enter" && SelectedIndex >= 0 && SelectedIndex < FilteredProducts.Count)
+        {
+            await SelectProduct(FilteredProducts[SelectedIndex]);
+        }
+        else if (e.Key == "Escape")
+        {
+            IsDropdownVisible = false;
+        }
+    }
+
+    protected override void OnParametersSet()
+    {
+        if (SelectedProductId > 0 && string.IsNullOrEmpty(SearchTerm))
+        {
+            var product = Products.FirstOrDefault(p => p.Id == SelectedProductId);
+            if (product != null)
+            {
+                SearchTerm = $"{product.Code} - {product.Name}";
+            }
+        }
+    }
+}

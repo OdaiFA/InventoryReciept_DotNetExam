@@ -1,0 +1,511 @@
+@page "/inventory/receipts"
+@rendermode InteractiveServer
+@inject IInventoryReceiptService ReceiptService
+@inject IReferenceDataService ReferenceDataService
+
+<PageHeader Title="سندات الاستلام"
+            Subtitle="إدارة ومتابعة حركات استلام المخزون"
+            Breadcrumb="المخزون / الحركات / سندات الاستلام">
+    <button class="btn btn-primary" @onclick="NavigateToCreate">
+        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4" />
+        </svg>
+        سند استلام جديد
+    </button>
+</PageHeader>
+
+@if (IsLoading)
+{
+    <div class="card">
+        <div class="card-body">
+            @for (var i = 0; i < 5; i++)
+            {
+                <div class="skeleton-row">
+                    <LoadingSkeleton Width="100px" />
+                    <LoadingSkeleton Width="120px" />
+                    <LoadingSkeleton Width="150px" />
+                    <LoadingSkeleton Width="100px" />
+                    <LoadingSkeleton Width="80px" />
+                </div>
+            }
+        </div>
+    </div>
+}
+else if (HasError)
+{
+    <div class="card">
+        <div class="card-body">
+            <EmptyState Title="تعذر تحميل البيانات"
+                        Description="حدث خطأ أثناء تحميل البيانات. يرجى المحاولة مرة أخرى.">
+                <button class="btn btn-primary" @onclick="LoadData">إعادة المحاولة</button>
+            </EmptyState>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="card-header">
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+                <div class="search-input-wrapper" style="flex: 1; min-width: 250px;">
+                    <svg class="search-icon" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                    <input type="text"
+                           class="form-input search-input"
+                           placeholder="بحث برقم السند، المرجع..."
+                           @bind="SearchTerm"
+                           @bind:event="oninput"
+                           @onkeydown="HandleSearchKeyDown" />
+                </div>
+                <button class="btn btn-secondary" @onclick="ToggleFilters">
+                    <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+                    </svg>
+                    الفلاتر
+                </button>
+            </div>
+        </div>
+
+        @if (ShowFilters)
+        {
+            <div class="card-body" style="border-bottom: 1px solid var(--color-border);">
+                <div class="filter-bar">
+                    <div class="filter-group">
+                        <label class="filter-label">الحالة</label>
+                        <select class="filter-input" @bind="FilterStatus">
+                            <option value="">الكل</option>
+                            <option value="0">مسودة</option>
+                            <option value="1">مرحل</option>
+                            <option value="2">ملغى</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">المورد</label>
+                        <select class="filter-input" @bind="FilterSupplierId">
+                            <option value="">الكل</option>
+                            @foreach (var supplier in Suppliers)
+                            {
+                                <option value="@supplier.Id">@supplier.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">المخزن</label>
+                        <select class="filter-input" @bind="FilterWarehouseId">
+                            <option value="">الكل</option>
+                            @foreach (var warehouse in Warehouses)
+                            {
+                                <option value="@warehouse.Id">@warehouse.Name</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">العملة</label>
+                        <select class="filter-input" @bind="FilterCurrencyId">
+                            <option value="">الكل</option>
+                            @foreach (var currency in Currencies)
+                            {
+                                <option value="@currency.Id">@currency.Code</option>
+                            }
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">من التاريخ</label>
+                        <input type="date" class="filter-input" @bind="FilterDateFrom" />
+                    </div>
+                    <div class="filter-group">
+                        <label class="filter-label">إلى التاريخ</label>
+                        <input type="date" class="filter-input" @bind="FilterDateTo" />
+                    </div>
+                    <div class="filter-actions">
+                        <button class="btn btn-primary btn-sm" @onclick="ApplyFilters">تطبيق</button>
+                        <button class="btn btn-secondary btn-sm" @onclick="ResetFilters">إعادة ضبط</button>
+                    </div>
+                </div>
+            </div>
+        }
+
+        <div class="table-wrapper">
+            @if (!Receipts.Any())
+            {
+                <EmptyState Title="لا توجد سندات استلام"
+                            Description="لم يتم العثور على أي سند مطابق للبحث أو الفلاتر.">
+                    <button class="btn btn-primary" @onclick="NavigateToCreate">إنشاء سند جديد</button>
+                </EmptyState>
+            }
+            else
+            {
+                <table class="table">
+                    <thead>
+                        <tr>
+                            <th>رقم السند</th>
+                            <th>التاريخ</th>
+                            <th>المورد</th>
+                            <th>المخزن</th>
+                            <th>العملة</th>
+                            <th>الإجمالي</th>
+                            <th>الحالة</th>
+                            <th>الإجراءات</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var receipt in Receipts)
+                        {
+                            <tr>
+                                <td>
+                                    <a href="/inventory/receipts/@receipt.Id" class="table-number">
+                                        @receipt.DocumentNumber
+                                    </a>
+                                </td>
+                                <td>@receipt.DocumentDate.ToString("yyyy/MM/dd")</td>
+                                <td>@receipt.SupplierName</td>
+                                <td>@receipt.WarehouseName</td>
+                                <td>@receipt.CurrencyCode</td>
+                                <td class="table-number">@receipt.GrandTotal.ToString("N2")</td>
+                                <td><StatusBadge Status="receipt.Status" /></td>
+                                <td>
+                                    <div class="table-actions">
+                                        <button class="btn btn-ghost btn-icon btn-sm"
+                                                title="عرض"
+                                                @onclick="() => NavigateToView(receipt.Id)">
+                                            <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+                                            </svg>
+                                        </button>
+                                        @if (receipt.CanEdit)
+                                        {
+                                            <button class="btn btn-ghost btn-icon btn-sm"
+                                                    title="تعديل"
+                                                    @onclick="() => NavigateToEdit(receipt.Id)">
+                                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z" />
+                                                </svg>
+                                            </button>
+                                        }
+                                        @if (receipt.CanPost)
+                                        {
+                                            <button class="btn btn-ghost btn-icon btn-sm"
+                                                    title="ترحيل"
+                                                    @onclick="() => ShowPostConfirmation(receipt.Id)">
+                                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M5 13l4 4L19 7" />
+                                                </svg>
+                                            </button>
+                                        }
+                                        @if (receipt.CanCancel)
+                                        {
+                                            <button class="btn btn-ghost btn-icon btn-sm"
+                                                    title="إلغاء"
+                                                    @onclick="() => ShowCancelConfirmation(receipt.Id)">
+                                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+                                                </svg>
+                                            </button>
+                                        }
+                                        @if (receipt.CanDelete)
+                                        {
+                                            <button class="btn btn-ghost btn-icon btn-sm"
+                                                    title="حذف"
+                                                    @onclick="() => ShowDeleteConfirmation(receipt.Id)">
+                                                <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
+                                                </svg>
+                                            </button>
+                                        }
+                                    </div>
+                                </td>
+                            </tr>
+                        }
+                    </tbody>
+                </table>
+            }
+        </div>
+
+        @if (TotalPages > 1)
+        {
+            <div class="table-footer">
+                <span class="pagination-info">
+                    عرض @((CurrentPage - 1) * PageSize + 1) - @(Math.Min(CurrentPage * PageSize, TotalCount)) من @TotalCount سند
+                </span>
+                <div class="pagination">
+                    <button class="pagination-btn" @onclick="() => GoToPage(CurrentPage - 1)" disabled="@(!HasPreviousPage)">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7" />
+                        </svg>
+                    </button>
+                    @foreach (var pageNum in GetPageNumbers())
+                    {
+                        <button class="pagination-btn @(pageNum == CurrentPage ? "active" : "")"
+                                @onclick="() => GoToPage(pageNum)">
+                            @pageNum
+                        </button>
+                    }
+                    <button class="pagination-btn" @onclick="() => GoToPage(CurrentPage + 1)" disabled="@(!HasNextPage)">
+                        <svg width="16" height="16" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+<ConfirmationDialog IsVisible="ShowConfirmation"
+                    Title="@ConfirmationTitle"
+                    Message="@ConfirmationMessage"
+                    ConfirmButtonText="@ConfirmationButtonText"
+                    ConfirmButtonClass="@ConfirmationButtonClass"
+                    OnConfirm="ConfirmAction"
+                    OnCancel="CancelConfirmation" />
+
+<Toast @ref="ToastRef" />
+
+@code {
+    private Toast? ToastRef;
+
+    private List<InventoryReceiptDto> Receipts { get; set; } = new();
+    private List<SupplierDto> Suppliers { get; set; } = new();
+    private List<WarehouseDto> Warehouses { get; set; } = new();
+    private List<CurrencyDto> Currencies { get; set; } = new();
+
+    private bool IsLoading { get; set; } = true;
+    private bool HasError { get; set; }
+    private bool ShowFilters { get; set; }
+
+    private string SearchTerm { get; set; } = string.Empty;
+    private string FilterStatus { get; set; } = string.Empty;
+    private string FilterSupplierId { get; set; } = string.Empty;
+    private string FilterWarehouseId { get; set; } = string.Empty;
+    private string FilterCurrencyId { get; set; } = string.Empty;
+    private DateTime? FilterDateFrom { get; set; }
+    private DateTime? FilterDateTo { get; set; }
+
+    private int CurrentPage { get; set; } = 1;
+    private int PageSize { get; set; } = 10;
+    private int TotalCount { get; set; }
+    private int TotalPages => (int)Math.Ceiling(TotalCount / (double)PageSize);
+    private bool HasPreviousPage => CurrentPage > 1;
+    private bool HasNextPage => CurrentPage < TotalPages;
+
+    private bool ShowConfirmation { get; set; }
+    private string ConfirmationTitle { get; set; } = string.Empty;
+    private string ConfirmationMessage { get; set; } = string.Empty;
+    private string ConfirmationButtonText { get; set; } = string.Empty;
+    private string ConfirmationButtonClass { get; set; } = "btn-primary";
+    private Func<Task>? ConfirmationAction { get; set; }
+    private int SelectedReceiptId { get; set; }
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadData();
+    }
+
+    private async Task LoadData()
+    {
+        try
+        {
+            IsLoading = true;
+            HasError = false;
+
+            Suppliers = await ReferenceDataService.GetSuppliersAsync();
+            Warehouses = await ReferenceDataService.GetWarehousesAsync();
+            Currencies = await ReferenceDataService.GetCurrenciesAsync();
+
+            await LoadReceipts();
+        }
+        catch
+        {
+            HasError = true;
+        }
+        finally
+        {
+            IsLoading = false;
+        }
+    }
+
+    private async Task LoadReceipts()
+    {
+        var query = new ReceiptListQuery
+        {
+            SearchTerm = string.IsNullOrWhiteSpace(SearchTerm) ? null : SearchTerm,
+            Status = string.IsNullOrEmpty(FilterStatus) ? null : (DocumentStatus?)int.Parse(FilterStatus),
+            SupplierId = string.IsNullOrEmpty(FilterSupplierId) ? null : (int?)int.Parse(FilterSupplierId),
+            WarehouseId = string.IsNullOrEmpty(FilterWarehouseId) ? null : (int?)int.Parse(FilterWarehouseId),
+            CurrencyId = string.IsNullOrEmpty(FilterCurrencyId) ? null : (int?)int.Parse(FilterCurrencyId),
+            DateFrom = FilterDateFrom,
+            DateTo = FilterDateTo,
+            Page = CurrentPage,
+            PageSize = PageSize
+        };
+
+        var result = await ReceiptService.GetListAsync(query);
+        Receipts = result.Items;
+        TotalCount = result.TotalCount;
+    }
+
+    private void ToggleFilters()
+    {
+        ShowFilters = !ShowFilters;
+    }
+
+    private async Task ApplyFilters()
+    {
+        CurrentPage = 1;
+        await LoadReceipts();
+    }
+
+    private async Task ResetFilters()
+    {
+        SearchTerm = string.Empty;
+        FilterStatus = string.Empty;
+        FilterSupplierId = string.Empty;
+        FilterWarehouseId = string.Empty;
+        FilterCurrencyId = string.Empty;
+        FilterDateFrom = null;
+        FilterDateTo = null;
+        CurrentPage = 1;
+        await LoadReceipts();
+    }
+
+    private async Task HandleSearchKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            CurrentPage = 1;
+            await LoadReceipts();
+        }
+    }
+
+    private async Task GoToPage(int page)
+    {
+        if (page < 1 || page > TotalPages) return;
+        CurrentPage = page;
+        await LoadReceipts();
+    }
+
+    private List<int> GetPageNumbers()
+    {
+        var pages = new List<int>();
+        var start = Math.Max(1, CurrentPage - 2);
+        var end = Math.Min(TotalPages, CurrentPage + 2);
+
+        for (var i = start; i <= end; i++)
+        {
+            pages.Add(i);
+        }
+
+        return pages;
+    }
+
+    private void NavigateToCreate()
+    {
+        NavigationManager.NavigateTo("/inventory/receipts/create");
+    }
+
+    private void NavigateToView(int id)
+    {
+        NavigationManager.NavigateTo($"/inventory/receipts/{id}");
+    }
+
+    private void NavigateToEdit(int id)
+    {
+        NavigationManager.NavigateTo($"/inventory/receipts/{id}/edit");
+    }
+
+    private void ShowPostConfirmation(int id)
+    {
+        SelectedReceiptId = id;
+        ConfirmationTitle = "ترحيل السند";
+        ConfirmationMessage = "هل أنت متأكد من ترحيل هذا السند؟ بعد الترحيل لن تتمكن من تعديل بيانات السند.";
+        ConfirmationButtonText = "ترحيل السند";
+        ConfirmationButtonClass = "btn-success";
+        ConfirmationAction = PostReceipt;
+        ShowConfirmation = true;
+    }
+
+    private void ShowCancelConfirmation(int id)
+    {
+        SelectedReceiptId = id;
+        ConfirmationTitle = "إلغاء السند";
+        ConfirmationMessage = "هل أنت متأكد من إلغاء هذا السند؟";
+        ConfirmationButtonText = "إلغاء السند";
+        ConfirmationButtonClass = "btn-danger";
+        ConfirmationAction = CancelReceipt;
+        ShowConfirmation = true;
+    }
+
+    private void ShowDeleteConfirmation(int id)
+    {
+        SelectedReceiptId = id;
+        ConfirmationTitle = "حذف السند";
+        ConfirmationMessage = "هل أنت متأكد من حذف هذا السند؟ لا يمكن التراجع عن هذا الإجراء.";
+        ConfirmationButtonText = "حذف السند";
+        ConfirmationButtonClass = "btn-danger";
+        ConfirmationAction = DeleteReceipt;
+        ShowConfirmation = true;
+    }
+
+    private void CancelConfirmation()
+    {
+        ShowConfirmation = false;
+        ConfirmationAction = null;
+    }
+
+    private async Task ConfirmAction()
+    {
+        ShowConfirmation = false;
+
+        try
+        {
+            if (ConfirmationAction != null)
+            {
+                await ConfirmationAction.Invoke();
+            }
+        }
+        catch (Exception ex)
+        {
+            if (ToastRef != null)
+            {
+                await ToastRef.ShowError(ex.Message);
+            }
+        }
+
+        ConfirmationAction = null;
+    }
+
+    private async Task PostReceipt()
+    {
+        await ReceiptService.PostAsync(SelectedReceiptId);
+        await LoadReceipts();
+        if (ToastRef != null)
+        {
+            await ToastRef.ShowSuccess("تم ترحيل السند بنجاح");
+        }
+    }
+
+    private async Task CancelReceipt()
+    {
+        await ReceiptService.CancelAsync(SelectedReceiptId);
+        await LoadReceipts();
+        if (ToastRef != null)
+        {
+            await ToastRef.ShowSuccess("تم إلغاء السند");
+        }
+    }
+
+    private async Task DeleteReceipt()
+    {
+        await ReceiptService.DeleteAsync(SelectedReceiptId);
+        await LoadReceipts();
+        if (ToastRef != null)
+        {
+            await ToastRef.ShowSuccess("تم حذف السند");
+        }
+    }
+
+    [Inject]
+    private NavigationManager NavigationManager { get; set; } = default!;
+}
